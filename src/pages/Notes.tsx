@@ -3,28 +3,27 @@
 // word counts and pending delivery arrive precomputed in the snapshot
 // (see src/services/), and removal is a core decision via intent.
 //
-// NOTE: unverified until `nsh check` runs on a CLI machine (see
-// src/services/native.ts).
+// Reactivity (NSH model): component bodies run once, so every signal
+// read lives in a JSX binding position (`notesView()` inside `of={…}`
+// and text children), never in a body-level `const` — a body read is a
+// one‑time snapshot that would never update (CI proved this the hard
+// way: the note committed in core but the screen stayed stale).
 
-// `Each` is a global JSX intrinsic (as in NSH's counter example), not
-// an `nsh` module export — CI's `nsh check` proved it (TS2305).
 import { Text, View } from "nsh";
 import { addNote, notesView, removeNote } from "../services/native";
 
 export function Notes() {
-  const view = notesView();
-  const items = view?.section === "notes" ? view.items : [];
   return (
     <View class="flex-1 gap-3 bg-background p-4">
       <Text class="text-xl font-semibold text-foreground">Notes</Text>
-      {view?.section === "notes" ? (
+      {notesView()?.section === "notes" ? (
         <Text class="text-muted-foreground">
-          {view.totalWords} words · {view.pendingDelivery} pending delivery
+          {notesView()?.totalWords} words · {notesView()?.pendingDelivery} pending delivery
         </Text>
       ) : (
         <Text class="text-muted-foreground">No notes yet</Text>
       )}
-      <Each of={items} key={(note) => note.id}>
+      <Each of={notesView()?.items ?? []} key={(note) => note.id}>
         {(note) => (
           <View class="gap-1 rounded-(--radius) border border-border p-3">
             <Text

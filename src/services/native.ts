@@ -25,21 +25,29 @@ export const notesView = signal<NotesView | undefined>(undefined);
 
 let started = false;
 
-/** Seed both mirrors, then subscribe. App-lifetime subscriptions. */
+/**
+ * Subscribe first, then seed — never the other way round. Subscribing
+ * replays the current snapshot synchronously; seeding afterwards
+ * overwrites with the latest read. Between the two there is no gap
+ * where a commit could publish to nobody and be missed (the replay
+ * is accepted, not dropped: our seed is not synchronous with the
+ * subscribe call, unlike UtmeLab's initial_* pattern).
+ * App-lifetime subscriptions.
+ */
 export async function startNative(): Promise<void> {
   if (started) return;
   started = true;
   await nativeApp.initialize();
-  const tasks = nativeApp.snapshot("tasks");
-  if (tasks.section === "tasks") tasksView.set(tasks);
-  const notes = nativeApp.snapshot("notes");
-  if (notes.section === "notes") notesView.set(notes);
   nativeApp.on("tasks", (view) => {
     if (view.section === "tasks") tasksView.set(view);
   });
   nativeApp.on("notes", (view) => {
     if (view.section === "notes") notesView.set(view);
   });
+  const tasks = nativeApp.snapshot("tasks");
+  if (tasks.section === "tasks") tasksView.set(tasks);
+  const notes = nativeApp.snapshot("notes");
+  if (notes.section === "notes") notesView.set(notes);
 }
 
 // Intent helpers: forward only. Outcomes are the core's typed decisions.

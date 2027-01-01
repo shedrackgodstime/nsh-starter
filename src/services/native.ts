@@ -5,10 +5,9 @@
 // reshaped (snapshots arrive page-ready from the core). Intent helpers
 // forward to the generic execute(); they validate and decide nothing.
 //
-// NOTE: written against the generated app-native declarations by
-// pattern; not yet verified with `nsh check` (no CLI in this
-// environment). First check on a CLI machine may adjust tag/member
-// spellings — the boundary shape should not change.
+// Verified by GitHub Actions run 53129677494 (2027‑01‑01): `nsh check`
+// against the generated declarations and the headless runtime test
+// both green. Tag/member spellings below are the generated ones.
 
 import { signal } from "nsh";
 import { NativeApp, type SnapshotViewDto } from "app-native";

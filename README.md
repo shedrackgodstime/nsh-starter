@@ -1,13 +1,16 @@
-# nsh-starter — project skeleton (no code yet)
+# nsh-starter — app-model-backed NSH starter (layers 1–3 proven)
 
-Status: **layers 1–2 proven; layer 3 written, awaiting CLI proof.**
-`crates/core` holds a tested facade slice (`cargo test`, no NSH);
-`ext/app-native` holds the real `#[class]` adapter against published
-NSH 0.12.0 (`cargo test` + pinned‑surface + architecture tests). A
-second section (Notes) was added end‑to‑end through the intended path
-(core variant + DTO table rows + TSX page; no new class methods) as the
-genericity proof. `src/` TSX is written but unverified until
-`nsh check/test` runs via GitHub Actions (see "Proving layer 3" below).
+Status: **all layers proven.** `crates/core` holds the tested facade
+over app‑model's spine (`cargo test`, no NSH); `ext/app-native` holds
+the real `#[class]` adapter + durable SQLite store against published
+NSH 0.12.0 (`cargo test` + pinned‑surface + architecture tests); the
+TSX layer is proven by GitHub Actions run 53129677494 (2027‑01‑01):
+`nsh check` green and the headless runtime test green (press → intent
+→ core commit → snapshot mirror → re‑render). A second section (Notes)
+was added end‑to‑end through the intended path (core variant + DTO
+table rows + TSX page; no new class methods) as the genericity proof,
+and deliberate drift attempts (new `operations/` module, per‑domain
+method, in‑body double‑call) each fail a pin/architecture test.
 See the frozen contract below.
 
 ## The three layers
@@ -93,6 +96,11 @@ the TSX layer is proven via `.github/workflows/layer3-nsh.yml`:
    declarations generated from the Rust adapter) and headless
    `nsh test` (`App.test.tsx`: press → intent → core snapshot back in
    TSX). Green there proves the runtime join that cannot be proven here.
+   **Proven:** run 53129677494 (2027‑01‑01) concluded success — both
+   jobs green, including `nsh check` and the headless runtime test.
+   (Two fixes were needed en route, both from CI logs: `Each` is a
+   global intrinsic, not an `nsh` export; and signal reads must live
+   in JSX bindings, with subscribe‑before‑seed in `services/`.)
 
 ## Frozen layer contract (agreed 2026‑12‑30, from tracing NSH + UtmeLab)
 

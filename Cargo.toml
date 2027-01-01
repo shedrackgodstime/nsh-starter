@@ -1,0 +1,9 @@
+# The application workspace: pure Rust, testable with no NSH toolchain.
+# The NSH adapter under ext/ is deliberately NOT a member — it has its own
+# workspace, so crates/ never learns that NSH exists (the UtmeLab rule).
+# No code yet; members are added as crates/ grows. See README.md.
+
+[workspace]
+resolver = "3"
+members = ["crates/core"]
+exclude = ["ext/app-native"]

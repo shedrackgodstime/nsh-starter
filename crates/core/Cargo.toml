@@ -1,0 +1,16 @@
+# app-model is the state-lifecycle engine (query/command/delivery/
+# composition lifecycles). It is consumed as a pinned git dependency:
+# public repo, verified resolving; crates.io 0.3.0 is yanked, so the
+# git pin is the usable source until a fresh crates.io release exists.
+# Rules: no nsh-* crates, no platform toolkits, no adapter imports. Ever.
+
+[package]
+name = "app-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+app-model = { git = "https://github.com/shedrackgodstime/app-model", rev = "0202e16a4f58f77eedd841f1afa13e9e2e85918b" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

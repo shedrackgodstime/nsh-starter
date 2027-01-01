@@ -1,0 +1,11 @@
+{
+  "name": "nsh-starter",
+  "id": "com.example.nshstarter",
+  "version": "1.0.0",
+  "build": 1,
+  "dependencies": {
+    "app-native": {
+      "path": "ext/app-native"
+    }
+  }
+}

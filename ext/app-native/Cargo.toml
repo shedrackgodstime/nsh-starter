@@ -1,0 +1,19 @@
+# The NSH adapter crate: own workspace, deliberately outside the
+# application workspace in ../../Cargo.toml, so crates/ never learns
+# that NSH exists. All nsh-* crates come from one source (crates.io
+# at 0.12.0, published) at the version of the nsh CLI used to build.
+
+[package]
+name = "app-native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+app-core = { path = "../../crates/core" }
+nsh-core = "0.12.0"
+# nsh-base joins when the first Rust component needs theme/base
+# components (same pinned version, default-features = false as upstream
+# templates do); unused dependencies are warnings, so it is not here yet.

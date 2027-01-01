@@ -1,0 +1,77 @@
+# Layer-3 proof path.
+#
+# This environment (Termux) has no `nsh` CLI and cannot install one, so
+# the TSX layer is proven here instead: GitHub Actions installs NSH with
+# the official setup action (per NSH's installation docs), type-checks
+# the app against declarations generated from the Rust adapter, and
+# runs its headless tests — the full TSX <-> Rust join at runtime.
+#
+# To use: git init + commit + push this repo to GitHub, then open the
+# Actions tab -> "nsh-layer3" -> Run workflow (or push to main).
+# A green run proves: generated app-native types match src/, the
+# headless runner built with the crate executes intents, and snapshot
+# mirrors update in TSX. See README.md, "Proving layer 3".
+
+name: nsh-layer3
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "App.tsx"
+      - "App.test.tsx"
+      - "nsh.json"
+      - "tsconfig.json"
+      - "src/**"
+      - "crates/**"
+      - "ext/**"
+      - ".github/workflows/layer3-nsh.yml"
+  pull_request:
+    paths:
+      - "App.tsx"
+      - "App.test.tsx"
+      - "nsh.json"
+      - "tsconfig.json"
+      - "src/**"
+      - "crates/**"
+      - "ext/**"
+      - ".github/workflows/layer3-nsh.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    name: layers 1-2 (cargo test)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Layer 1 — core facade tests (no NSH)
+        run: cargo test --workspace
+      - name: Layer 2 — adapter tests against published NSH 0.12.0
+        run: cargo test --manifest-path ext/app-native/Cargo.toml
+
+  nsh:
+    name: layer 3 (nsh check + test)
+    # NSH's Linux runtime requires glibc 2.39 + GTK 4.14+ (Ubuntu 24.04+).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: GTK + Xvfb for the headless runner (NSH linux CI pattern)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgtk-4-dev xvfb
+      - uses: native-shell/setup-nsh@v1
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Versions
+        run: |
+          nsh --version
+          cargo --version
+      - name: Type-check TSX against generated app-native declarations
+        run: nsh check
+      - name: Headless runtime test (TSX <-> Rust join)
+        run: xvfb-run -a nsh test

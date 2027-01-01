@@ -20,14 +20,14 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use app_model::command::{Command, CommandOutcome};
-use app_model::composition::{Composition, ScopeHandle};
-use app_model::delivery::{AttemptOutcome, DeliveryPolicy, TransportOutcome};
+use app_model::composition::{Composition, CompositionStore, ScopeHandle};
+use app_model::delivery::{AttemptOutcome, DeliveryPolicy, DeliveryStore, TransportOutcome};
 use app_model::query::{ChangeBus, LocalSubscription, ObservableQuery, QueryManager};
 
 use crate::commands::{AddNoteCmd, AddTaskCmd, RemoveNoteCmd, RemoveTaskCmd, ToggleTaskCmd};
 use crate::ports::{Note, Scheduler, Task, Transport};
 use crate::queries::{DomainSource, NotesQuery, SectionKey, TasksQuery};
-use crate::store::MemStore;
+use crate::store::{DomainRows, MemStore};
 use crate::ui::{SectionView, notes_section, tasks_section};
 
 /// A readable section of application state.
@@ -87,9 +87,12 @@ fn now_ms() -> i64 {
 /// host's transport/scheduler ports. One owner epoch per instance —
 /// constructing a second over the same store fences this one (spine
 /// semantics, inherited, not reimplemented).
-pub struct Application {
-    composition: Arc<Composition<MemStore, DomainSource, SectionKey>>,
-    store: Arc<MemStore>,
+pub struct Application<S = MemStore>
+where
+    S: CompositionStore + DeliveryStore + DomainRows + Send + Sync + 'static,
+{
+    composition: Arc<Composition<S, DomainSource<S>, SectionKey>>,
+    store: Arc<S>,
     transport: Arc<dyn Transport>,
     scheduler: Arc<dyn Scheduler>,
     tasks: ObservableQuery<Vec<Task>>,
@@ -100,16 +103,14 @@ pub struct Application {
     nonce: AtomicU64,
 }
 
-impl Application {
-    /// Compose a fresh application over an empty in‑memory store.
-    pub fn new(transport: Arc<dyn Transport>, scheduler: Arc<dyn Scheduler>) -> Self {
-        Self::with_store(Arc::new(MemStore::new()), transport, scheduler)
-    }
-
+impl<S> Application<S>
+where
+    S: CompositionStore + DeliveryStore + DomainRows + Send + Sync + 'static,
+{
     /// Compose over a supplied store adapter (restart/recovery, and
-    /// the seam a durable platform store plugs into later).
+    /// the seam a durable platform store plugs into).
     pub fn with_store(
-        store: Arc<MemStore>,
+        store: Arc<S>,
         transport: Arc<dyn Transport>,
         scheduler: Arc<dyn Scheduler>,
     ) -> Self {
@@ -232,6 +233,7 @@ impl Application {
                     &AddTaskCmd {
                         title,
                         nonce: self.next_nonce(),
+                        _tx: std::marker::PhantomData,
                     },
                     &fingerprint,
                     vec![SectionKey::Tasks],
@@ -243,6 +245,7 @@ impl Application {
                     &ToggleTaskCmd {
                         id,
                         nonce: self.next_nonce(),
+                        _tx: std::marker::PhantomData,
                     },
                     &fingerprint,
                     vec![SectionKey::Tasks],
@@ -254,6 +257,7 @@ impl Application {
                     &RemoveTaskCmd {
                         id,
                         nonce: self.next_nonce(),
+                        _tx: std::marker::PhantomData,
                     },
                     &fingerprint,
                     vec![SectionKey::Tasks],
@@ -266,6 +270,7 @@ impl Application {
                         title,
                         body,
                         nonce: self.next_nonce(),
+                        _tx: std::marker::PhantomData,
                     },
                     &fingerprint,
                     vec![SectionKey::Notes],
@@ -277,6 +282,7 @@ impl Application {
                     &RemoveNoteCmd {
                         id,
                         nonce: self.next_nonce(),
+                        _tx: std::marker::PhantomData,
                     },
                     &fingerprint,
                     vec![SectionKey::Notes],
@@ -292,7 +298,7 @@ impl Application {
 
     fn run<C>(&self, cmd: &C, fingerprint: &str, keys: Vec<SectionKey>) -> Outcome
     where
-        C: Command<Tx = crate::store::MemTx, Key = SectionKey, Input = ()>,
+        C: Command<Tx = <S as CompositionStore>::Tx, Key = SectionKey, Input = ()>,
     {
         let outcome =
             self.composition
@@ -349,6 +355,13 @@ impl Application {
             acked,
             still_pending: self.pending(),
         }
+    }
+}
+
+impl Application<MemStore> {
+    /// Compose a fresh application over an empty in‑memory store.
+    pub fn new(transport: Arc<dyn Transport>, scheduler: Arc<dyn Scheduler>) -> Self {
+        Self::with_store(Arc::new(MemStore::new()), transport, scheduler)
     }
 }
 

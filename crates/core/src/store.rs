@@ -219,15 +219,25 @@ pub struct MemStore {
     domain: Mutex<Domain>,
 }
 
+/// Read side of a store adapter: domain rows + pending derivations.
+/// Query sources and the facade read through this; a durable adapter
+/// (SQLite in a platform host) implements it beside the app‑model
+/// store traits, with the same semantics.
+pub trait DomainRows: Send + Sync {
+    fn rows(&self, prefix: &str) -> Vec<(String, String)>;
+    fn pending_count(&self, scope: &RecordScope) -> usize;
+}
+
 impl MemStore {
     pub fn new() -> Self {
         Self {
             domain: Mutex::new(Domain::default()),
         }
     }
+}
 
-    /// Domain rows under a key prefix (query sources read through here).
-    pub fn rows(&self, prefix: &str) -> Vec<(String, String)> {
+impl DomainRows for MemStore {
+    fn rows(&self, prefix: &str) -> Vec<(String, String)> {
         let domain = self.domain.lock().unwrap_or_else(|e| e.into_inner());
         domain
             .kv
@@ -238,7 +248,7 @@ impl MemStore {
     }
 
     /// Uncompleted delivery records for a scope (pending derivations).
-    pub fn pending_count(&self, scope: &RecordScope) -> usize {
+    fn pending_count(&self, scope: &RecordScope) -> usize {
         let domain = self.domain.lock().unwrap_or_else(|e| e.into_inner());
         domain
             .delivery

@@ -9,17 +9,18 @@
 use app_model::command::{Command, CommandFailure, CommandId, Mutation, MutationError, Rejection};
 use app_model::composition::ComposedTx;
 
+use std::marker::PhantomData;
+
 use crate::ports::{Note, Task};
 use crate::queries::SectionKey;
-use crate::store::MemTx;
 
-fn next_id(tx: &MemTx) -> u64 {
+fn next_id<Tx: ComposedTx>(tx: &Tx) -> u64 {
     tx.domain_get("meta:next_id")
         .and_then(|v| v.parse().ok())
         .unwrap_or(1)
 }
 
-fn store_next_id(tx: &mut MemTx, id: u64) -> Result<(), MutationError> {
+fn store_next_id<Tx: ComposedTx>(tx: &mut Tx, id: u64) -> Result<(), MutationError> {
     tx.domain_put("meta:next_id", &id.to_string()).map_err(|_| {
         MutationError::Failed(CommandFailure::local_commit(
             CommandId("meta"),
@@ -32,8 +33,8 @@ fn failed(command: CommandId, code: &'static str) -> MutationError {
     MutationError::Failed(CommandFailure::local_commit(command, code))
 }
 
-fn put_json<T: serde::Serialize>(
-    tx: &mut MemTx,
+fn put_json<Tx: ComposedTx, T: serde::Serialize>(
+    tx: &mut Tx,
     command: CommandId,
     key: String,
     value: &T,
@@ -45,14 +46,15 @@ fn put_json<T: serde::Serialize>(
 }
 
 /// Add a task. Blank titles are rejected by `validate` before any tx.
-pub struct AddTaskCmd {
+pub struct AddTaskCmd<Tx> {
     pub title: String,
     pub nonce: u64,
+    pub _tx: PhantomData<Tx>,
 }
 
-impl Command for AddTaskCmd {
+impl<Tx: ComposedTx> Command for AddTaskCmd<Tx> {
     type Input = ();
-    type Tx = MemTx;
+    type Tx = Tx;
     type Key = SectionKey;
 
     fn id(&self) -> CommandId {
@@ -74,7 +76,7 @@ impl Command for AddTaskCmd {
         vec![SectionKey::Tasks]
     }
 
-    fn mutate(&self, _input: &(), m: &mut Mutation<'_, MemTx>) -> Result<(), MutationError> {
+    fn mutate(&self, _input: &(), m: &mut Mutation<'_, Tx>) -> Result<(), MutationError> {
         let id = next_id(m.tx());
         let task = Task {
             id,
@@ -89,14 +91,15 @@ impl Command for AddTaskCmd {
 }
 
 /// Flip a task's done state.
-pub struct ToggleTaskCmd {
+pub struct ToggleTaskCmd<Tx> {
     pub id: u64,
     pub nonce: u64,
+    pub _tx: PhantomData<Tx>,
 }
 
-impl Command for ToggleTaskCmd {
+impl<Tx: ComposedTx> Command for ToggleTaskCmd<Tx> {
     type Input = ();
-    type Tx = MemTx;
+    type Tx = Tx;
     type Key = SectionKey;
 
     fn id(&self) -> CommandId {
@@ -115,7 +118,7 @@ impl Command for ToggleTaskCmd {
         vec![SectionKey::Tasks]
     }
 
-    fn mutate(&self, _input: &(), m: &mut Mutation<'_, MemTx>) -> Result<(), MutationError> {
+    fn mutate(&self, _input: &(), m: &mut Mutation<'_, Tx>) -> Result<(), MutationError> {
         let row = m
             .tx()
             .domain_get(&format!("task:{}", self.id))
@@ -130,14 +133,15 @@ impl Command for ToggleTaskCmd {
 }
 
 /// Remove a task (tombstone row; queries skip empty values).
-pub struct RemoveTaskCmd {
+pub struct RemoveTaskCmd<Tx> {
     pub id: u64,
     pub nonce: u64,
+    pub _tx: PhantomData<Tx>,
 }
 
-impl Command for RemoveTaskCmd {
+impl<Tx: ComposedTx> Command for RemoveTaskCmd<Tx> {
     type Input = ();
-    type Tx = MemTx;
+    type Tx = Tx;
     type Key = SectionKey;
 
     fn id(&self) -> CommandId {
@@ -156,7 +160,7 @@ impl Command for RemoveTaskCmd {
         vec![SectionKey::Tasks]
     }
 
-    fn mutate(&self, _input: &(), m: &mut Mutation<'_, MemTx>) -> Result<(), MutationError> {
+    fn mutate(&self, _input: &(), m: &mut Mutation<'_, Tx>) -> Result<(), MutationError> {
         if m.tx().domain_get(&format!("task:{}", self.id)).is_none() {
             return Err(MutationError::rejection(self.id(), "task_not_found"));
         }
@@ -170,15 +174,16 @@ impl Command for RemoveTaskCmd {
 }
 
 /// Add a note. Blank titles are rejected by `validate` before any tx.
-pub struct AddNoteCmd {
+pub struct AddNoteCmd<Tx> {
     pub title: String,
     pub body: String,
     pub nonce: u64,
+    pub _tx: PhantomData<Tx>,
 }
 
-impl Command for AddNoteCmd {
+impl<Tx: ComposedTx> Command for AddNoteCmd<Tx> {
     type Input = ();
-    type Tx = MemTx;
+    type Tx = Tx;
     type Key = SectionKey;
 
     fn id(&self) -> CommandId {
@@ -200,7 +205,7 @@ impl Command for AddNoteCmd {
         vec![SectionKey::Notes]
     }
 
-    fn mutate(&self, _input: &(), m: &mut Mutation<'_, MemTx>) -> Result<(), MutationError> {
+    fn mutate(&self, _input: &(), m: &mut Mutation<'_, Tx>) -> Result<(), MutationError> {
         let id = next_id(m.tx());
         let note = Note {
             id,
@@ -215,14 +220,15 @@ impl Command for AddNoteCmd {
 }
 
 /// Remove a note (tombstone row; queries skip empty values).
-pub struct RemoveNoteCmd {
+pub struct RemoveNoteCmd<Tx> {
     pub id: u64,
     pub nonce: u64,
+    pub _tx: PhantomData<Tx>,
 }
 
-impl Command for RemoveNoteCmd {
+impl<Tx: ComposedTx> Command for RemoveNoteCmd<Tx> {
     type Input = ();
-    type Tx = MemTx;
+    type Tx = Tx;
     type Key = SectionKey;
 
     fn id(&self) -> CommandId {
@@ -241,7 +247,7 @@ impl Command for RemoveNoteCmd {
         vec![SectionKey::Notes]
     }
 
-    fn mutate(&self, _input: &(), m: &mut Mutation<'_, MemTx>) -> Result<(), MutationError> {
+    fn mutate(&self, _input: &(), m: &mut Mutation<'_, Tx>) -> Result<(), MutationError> {
         if m.tx().domain_get(&format!("note:{}", self.id)).is_none() {
             return Err(MutationError::rejection(self.id(), "note_not_found"));
         }

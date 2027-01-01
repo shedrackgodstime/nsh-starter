@@ -10,7 +10,7 @@ use std::sync::Arc;
 use app_model::query::Query;
 
 use crate::ports::{Note, Task};
-use crate::store::MemStore;
+use crate::store::DomainRows;
 
 /// Change‑bus keys: one per section. The spine publishes these after
 /// each commit; only dependent queries refresh.
@@ -21,12 +21,12 @@ pub enum SectionKey {
 }
 
 /// The query source: reads domain rows through the store.
-pub struct DomainSource {
-    store: Arc<MemStore>,
+pub struct DomainSource<S> {
+    store: Arc<S>,
 }
 
-impl DomainSource {
-    pub fn new(store: Arc<MemStore>) -> Self {
+impl<S: DomainRows> DomainSource<S> {
+    pub fn new(store: Arc<S>) -> Self {
         Self { store }
     }
 
@@ -55,7 +55,7 @@ impl DomainSource {
 /// The tasks section query.
 pub struct TasksQuery;
 
-impl Query<DomainSource, SectionKey> for TasksQuery {
+impl<S: DomainRows + Send + Sync + 'static> Query<DomainSource<S>, SectionKey> for TasksQuery {
     type Output = Vec<Task>;
 
     fn identity(&self) -> Option<&'static str> {
@@ -66,7 +66,7 @@ impl Query<DomainSource, SectionKey> for TasksQuery {
         vec![SectionKey::Tasks]
     }
 
-    fn execute(&self, source: &DomainSource) -> Result<Option<Vec<Task>>, String> {
+    fn execute(&self, source: &DomainSource<S>) -> Result<Option<Vec<Task>>, String> {
         let tasks = source.tasks();
         Ok((!tasks.is_empty()).then_some(tasks))
     }
@@ -75,7 +75,7 @@ impl Query<DomainSource, SectionKey> for TasksQuery {
 /// The notes section query.
 pub struct NotesQuery;
 
-impl Query<DomainSource, SectionKey> for NotesQuery {
+impl<S: DomainRows + Send + Sync + 'static> Query<DomainSource<S>, SectionKey> for NotesQuery {
     type Output = Vec<Note>;
 
     fn identity(&self) -> Option<&'static str> {
@@ -86,7 +86,7 @@ impl Query<DomainSource, SectionKey> for NotesQuery {
         vec![SectionKey::Notes]
     }
 
-    fn execute(&self, source: &DomainSource) -> Result<Option<Vec<Note>>, String> {
+    fn execute(&self, source: &DomainSource<S>) -> Result<Option<Vec<Note>>, String> {
         let notes = source.notes();
         Ok((!notes.is_empty()).then_some(notes))
     }

@@ -26,4 +26,4 @@ pub mod ports;
 pub mod ui;
 
 pub use app::{Application, Intent, Outcome, SectionId};
-pub use store::MemStore;
+pub use store::{DomainRows, MemStore};

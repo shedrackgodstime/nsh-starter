@@ -13,7 +13,9 @@ publish = false
 
 [dependencies]
 app-core = { path = "../../crates/core" }
+app-model = { git = "https://github.com/shedrackgodstime/app-model", rev = "0202e16a4f58f77eedd841f1afa13e9e2e85918b" }
 nsh-core = "0.12.0"
+rusqlite = { version = "0.32", features = ["bundled"] }
 # nsh-base joins when the first Rust component needs theme/base
 # components (same pinned version, default-features = false as upstream
 # templates do); unused dependencies are warnings, so it is not here yet.

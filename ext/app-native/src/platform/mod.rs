@@ -8,6 +8,8 @@
 //! composition is real end‑to‑end; durable/platform implementations
 //! replace it here without touching the facade class or TSX.
 
+pub mod sqlite;
+
 use app_core::ports::Transport;
 
 /// Loopback transport: acknowledges every payload immediately.

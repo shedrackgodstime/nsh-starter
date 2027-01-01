@@ -42,10 +42,16 @@ fn source_inventory_is_pinned() {
     let src = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut found = BTreeSet::new();
     rust_sources(&src, &src, &mut found);
-    let expected: BTreeSet<String> = ["class.rs", "dto.rs", "lib.rs", "platform/mod.rs"]
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
+    let expected: BTreeSet<String> = [
+        "class.rs",
+        "dto.rs",
+        "lib.rs",
+        "platform/mod.rs",
+        "platform/sqlite.rs",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .collect();
     assert_eq!(
         found, expected,
         "adapter source inventory changed: a new/split delegate module is \
@@ -83,7 +89,7 @@ fn facade_call_sites_are_pinned_one_per_method() {
     // renaming the facade verbs themselves changes core + this pin in
     // the same diff.
     let class = read("class.rs");
-    let body = class.split("#[cfg(test)]").next().unwrap();
+    let body = class.split("\n#[cfg(test)]\nmod tests").next().unwrap();
     for (pattern, want) in [
         (".execute(", 1usize),
         (".snapshot(", 1),
@@ -104,11 +110,19 @@ fn composition_happens_once_in_the_class() {
     // Exactly one place constructs the core application: the facade
     // class's `new`, where its platform ports are plugged in. A second
     // construction site is a second composition root (second app).
-    let class = read("class.rs");
-    assert_eq!(class.matches("Application::new").count(), 1);
-    for rel in ["lib.rs", "dto.rs", "platform/mod.rs"] {
+    fn body(rel: &str) -> String {
+        read(rel)
+            .split("\n#[cfg(test)]\nmod tests")
+            .next()
+            .unwrap()
+            .to_owned()
+    }
+    let class = body("class.rs");
+    assert_eq!(class.matches("Application::with_store").count(), 1);
+    for rel in ["lib.rs", "dto.rs", "platform/mod.rs", "platform/sqlite.rs"] {
+        let text = body(rel);
         assert!(
-            !read(rel).contains("Application::new"),
+            !text.contains("Application::with_store") && !text.contains("Application::new("),
             "{rel} must not compose the application; that is class.rs's one job"
         );
     }

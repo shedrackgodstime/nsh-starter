@@ -64,10 +64,9 @@ what may and must never live in it.
   consumed as a git dependency pinned by rev (`0202e16…`, verified
   resolving; crates.io 0.3.0 is yanked). Adopted in Exp 3: `crates/core`
   delegates lifecycles to app‑model's composition spine (store adapter,
-  commands, queries; facade wiring only) with `ext`/TSX unchanged. The
-  store adapter is in‑memory (lifecycle‑logic proof per app‑model §10
-  labelling); a durable SQLite adapter behind the same traits is
-  platform work.
+  commands, queries; facade wiring only). The durable SQLite store
+  adapter lives in `ext/app-native/src/platform/` (in‑memory `MemStore`
+  remains the core test adapter behind the same generic facade).
 - NSH version: `ext/app-native` pins published `0.12.0` from crates.io
   (path deps on a checkout remain the alternative when tracking `main`;
   all `nsh-*` crates from one source, at the CLI's version).

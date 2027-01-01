@@ -37,5 +37,6 @@ facade (`app.rs`: snapshot/on/execute + guarded SyncNow) and pure
 `ui` mapping through app‑model's `section_view`. Headless tests prove
 commit+enqueue atomicity, rejection ownership, wholesale subscription,
 derived facts, fail‑closed delivery retention, and restart recovery
-over the same store. Remaining here: a durable SQLite store adapter
-behind the same traits. See ../README.md.
+over the same store. The durable SQLite adapter now lives in
+`ext/app-native/src/platform/` behind the same generic facade; this
+crate keeps the in‑memory adapter for tests. See ../README.md.

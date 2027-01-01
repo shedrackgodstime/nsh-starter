@@ -15,7 +15,11 @@ Generic capability plumbing only: this directory knows platforms, not app
 sections. Application meaning (which section a notification belongs to,
 when to prompt) is core policy, supplied through the ports.
 
-Implemented so far: `LoopbackTransport` (acknowledges every record) in
-`mod.rs`, proving the port wiring end‑to‑end. Durable SQLite store,
-platform‑stack transport, and real scheduler/timers are pending behind
+Implemented so far: `sqlite.rs` — the durable store adapter
+(`BEGIN IMMEDIATE`, WAL/FULL, conditional scope guards, delivery
+record codec adapted from app‑model's SQLite sample; reopen‑restart
+proven by test) — and `LoopbackTransport` in `mod.rs` (acknowledges
+every payload). The class composes `Application<SqliteStore>` over
+the app data directory (`app.db`; unique temp file under test).
+Platform‑stack transport and real scheduler/timers are pending behind
 the same traits. See ../../../../README.md.

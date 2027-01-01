@@ -30,6 +30,7 @@ use nsh_core::prelude::*;
 
 use crate::dto::{IntentDto, OutcomeDto, SectionDto, SnapshotViewDto};
 use crate::platform::LoopbackTransport;
+use crate::platform::sqlite::SqliteStore;
 
 /// The application facade TSX drives: snapshots out, intents in.
 /// The core (`app-core`) owns all state and decisions; this class only
@@ -38,7 +39,32 @@ use crate::platform::LoopbackTransport;
 pub struct NativeApp {
     // Rc, like NSH instances themselves: the application and its
     // listeners live on the engine thread.
-    app: Rc<Application>,
+    app: Rc<Application<SqliteStore>>,
+}
+
+/// The durable store file: the app's data directory in production;
+/// a unique temp file per instance under test (instance independence).
+fn store_path() -> std::path::PathBuf {
+    #[cfg(test)]
+    {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static CTR: AtomicU64 = AtomicU64::new(1);
+        let n = CTR.fetch_add(1, Ordering::SeqCst);
+        std::env::temp_dir().join(format!(
+            "app-native-class-test-{}-{n}.db",
+            std::process::id()
+        ))
+    }
+    #[cfg(not(test))]
+    {
+        nsh_core::data_dir()
+            .map(|dir| dir.join("app.db"))
+            .unwrap_or_else(|| std::env::temp_dir().join("app-native.db"))
+    }
+}
+
+fn open_store() -> Arc<SqliteStore> {
+    Arc::new(SqliteStore::open(&store_path()).expect("open sqlite store"))
 }
 
 // The impl block: exported docs live on the struct above (a doc
@@ -48,7 +74,8 @@ impl NativeApp {
     /// Create the application with its host ports composed in.
     pub fn new() -> Self {
         Self {
-            app: Rc::new(Application::new(
+            app: Rc::new(Application::with_store(
+                open_store(),
                 Arc::new(LoopbackTransport),
                 Arc::new(NullScheduler),
             )),

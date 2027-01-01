@@ -6,7 +6,9 @@
 // NOTE: unverified until `nsh check` runs on a CLI machine (see
 // src/services/native.ts).
 
-import { Each, Text, View } from "nsh";
+// `Each` is a global JSX intrinsic (as in NSH's counter example), not
+// an `nsh` module export — CI's `nsh check` proved it (TS2305).
+import { Text, View } from "nsh";
 import { addNote, notesView, removeNote } from "../services/native";
 
 export function Notes() {
